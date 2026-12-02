@@ -17,6 +17,14 @@ int main(int argc, char **argv) {
     int rank, size;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &size);
+    
+    /* N must be evenly divisible so every process receives the same chunk. */
+    if (N % size != 0) {
+        if (rank == 0)
+            fprintf(stderr, "Error: process count (%d) must evenly divide N (%d).\\n", size, N);
+        MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+        return EXIT_FAILURE;
+    }
 
     int chunk_size = N / size;
 
@@ -24,13 +32,23 @@ int main(int argc, char **argv) {
     int *array = NULL;
     if (rank == 0) {
         array = (int *)malloc(N * sizeof(int));
+        if (array == NULL) {
+            fprintf(stderr, "Root: unable to allocate the full array.\\n");
+            MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+            return EXIT_FAILURE;
+        }
         for (int i = 0; i < N; i++)
             array[i] = i + 1;
         printf("Root filled array with values 1 to %d\n", N);
     }
 
     /* Every process allocates only a small buffer for its own chunk */
-    int *local_chunk = (int *)malloc(chunk_size * sizeof(int));
+    int *local_chunk = (int *)malloc((size_t)chunk_size * sizeof(int));
+    if (local_chunk == NULL) {
+        fprintf(stderr, "Rank %d: unable to allocate local chunk.\\n", rank);
+        MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+        return EXIT_FAILURE;
+    }
 
     double start = MPI_Wtime();
 
@@ -54,12 +72,12 @@ int main(int argc, char **argv) {
 
     /* Collect results using point-to-point communication (unchanged) */
     if (rank != 0) {
-        MPI_Send(&local_sum, 1, MPI_LONG_LONG, 0, 0, MPI_COMM_WORLD);
+        MPI_Send(&local_sum, 1, MPI_LONG_LONG_INT, 0, 0, MPI_COMM_WORLD);
     } else {
         long long total_sum = local_sum;
         for (int r = 1; r < size; r++) {
             long long recv_sum;
-            MPI_Recv(&recv_sum, 1, MPI_LONG_LONG, r, 0,
+            MPI_Recv(&recv_sum, 1, MPI_LONG_LONG_INT, r, 0,
                      MPI_COMM_WORLD, MPI_STATUS_IGNORE);
             total_sum += recv_sum;
         }
