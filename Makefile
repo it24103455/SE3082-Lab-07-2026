@@ -8,7 +8,7 @@
 #   make clean           Remove compiled executables
 
 MPICC   ?= mpicc
-MPIEXEC ?= mpirun
+MPIEXEC ?= mpiexec
 NP      ?= 4
 CFLAGS  ?= -O2 -Wall -Wextra -std=c11
 
